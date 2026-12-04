@@ -71,7 +71,28 @@ public static partial class DatabaseConnectionStringHelper
             }
         }
 
-        return connectionString;
+        return LimitPoolSize(connectionString);
+    }
+
+    /// <summary>
+    /// Adds a <c>Maximum Pool Size</c> to the connection string when it has none.
+    /// Each role has its own connection pool and Npgsql allows 100 connections per pool by default,
+    /// which is more than a small PostgreSQL server accepts in total.
+    /// The limit can be set with <c>DB_MAX_POOL</c> (default 6).
+    /// </summary>
+    /// <param name="connectionString">The connection string.</param>
+    /// <returns>The connection string with a pool limit.</returns>
+    private static string LimitPoolSize(string connectionString)
+    {
+        if (connectionString.Contains("Maximum Pool Size", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains("Max Pool Size", StringComparison.OrdinalIgnoreCase))
+        {
+            return connectionString;
+        }
+
+        var limit = int.TryParse(Environment.GetEnvironmentVariable("DB_MAX_POOL"), out var value) && value > 0 ? value : 6;
+        var separator = connectionString.EndsWith(';') ? string.Empty : ";";
+        return $"{connectionString}{separator}Maximum Pool Size={limit};";
     }
 
     [GeneratedRegex("Server=[^;]+;")]
